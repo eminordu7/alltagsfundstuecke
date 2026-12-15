@@ -1,24 +1,27 @@
 # Alltagsfundstücke
 
-Static product-discovery website for Switzerland, hosted with GitHub Pages.
+Static product-discovery and recommendation website for Switzerland, hosted with GitHub Pages.
 
-## Files
+## Site files
 - `index.html`: homepage and product catalogue
 - `impressum.html`: operator information
 - `datenschutz.html`: privacy information
 - `CNAME`: custom domain in IDNA/Punycode format
+- `favicon.svg`: browser icon
 - `robots.txt` and `sitemap.xml`: search-engine discovery
-- `favicon.svg`: site icon
 
-## Publish
-GitHub repository Settings → Pages → Deploy from a branch → `main` → `/(root)`.
+## Deployment
+GitHub Pages should publish the `main` branch from the repository root (`/`).
 
-Custom domain: `alltagsfundstücke.ch` (ASCII/Punycode: `xn--alltagsfundstcke-vzb.ch`).
+Custom domain: `alltagsfundstücke.ch`  
+DNS hostname (Punycode): `xn--alltagsfundstcke-vzb.ch`
 
-The site currently uses direct merchant links, not affiliate tracking links. Replace them only after a publisher account and the respective merchant program have approved the site.
+## Before public launch
+- Add the custom domain in repository Settings → Pages, then configure the matching DNS records at Hostpoint.
+- Verify HTTPS once DNS has propagated.
+- Confirm commercial usage rights for all externally hosted product images.
+- Apply to suitable affiliate programmes and replace direct merchant links only after approval.
+- Update the privacy notice before enabling affiliate tracking, analytics, or other tracking technologies.
+- Confirm that product links, availability and descriptions remain accurate.
 
-Before promotion:
-- Complete the street address in the imprint.
-- Confirm usage rights for all externally hosted images or replace them with licensed product assets.
-- Test all product links and mobile layout.
-- Add affiliate disclosures and update the privacy policy before enabling affiliate tracking.
+All purchases, payments, shipping and returns are handled by the linked merchants. Alltagsfundstücke does not sell or ship products itself.
