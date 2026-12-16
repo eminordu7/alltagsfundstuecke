@@ -282,4 +282,5 @@ document.getElementById('showSaved').addEventListener('click',e=>{showOnlySaved=
 sort.addEventListener('change',()=>{const sorted=[...cards];if(sort.value==='az')sorted.sort((a,b)=>title(a).localeCompare(title(b),'de'));if(sort.value==='za')sorted.sort((a,b)=>title(b).localeCompare(title(a),'de'));if(sort.value==='default')sorted.sort((a,b)=>cards.indexOf(a)-cards.indexOf(b));sorted.forEach(c=>grid.insertBefore(c,empty));apply()});
 document.querySelectorAll('[data-jump]').forEach(a=>a.addEventListener('click',()=>{active=a.dataset.jump;buttons.forEach(b=>b.classList.toggle('active',b.dataset.filter===active));apply()}));
 </script>
+<script src="/analytics-consent.js" defer></script>
 </body></html>
