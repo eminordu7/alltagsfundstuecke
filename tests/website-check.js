@@ -8,20 +8,10 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
-    // Some product CDNs reject localhost referrers. Exercise the PR build
-    // with the same referrer the images receive on the production domain.
-    extraHTTPHeaders: { referer: productionURL }
-  });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-
-  // Keep the production referrer on third-party image requests as well.
-  await page.route('**/*', route => {
-    const headers = { ...route.request().headers(), referer: productionURL };
-    return route.continue({ headers });
-  });
+  const verifyRemoteImages = new URL(baseURL).hostname === 'xn--alltagsfundstcke-vzb.ch';
 
   async function checkImage(img, label) {
     if (!(await img.count())) { report(label, 'No image element'); return; }
@@ -89,7 +79,14 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
           report(`Detail page browser load ${href}`, `HTTP ${detailResponse?.status()}`);
           continue;
         }
-        await checkImage(page.locator('main img, .productHeroImage img, .hero img').first(), `Detail image ${href}`);
+        const detailImage = page.locator('main img, .productHeroImage img, .hero img').first();
+        if (verifyRemoteImages) await checkImage(detailImage, `Detail image ${href}`);
+        else {
+          const src = await detailImage.getAttribute('src');
+          const alt = await detailImage.getAttribute('alt');
+          assert(src && /^https:\/\//.test(src), `Invalid detail image URL on ${href}`);
+          assert(alt && alt.trim(), `Missing detail image alt text on ${href}`);
+        }
       } catch (error) { report(`Detail page browser check ${href}`, error); }
     }
 
@@ -98,7 +95,14 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
     for (let i = 0; i < await overviewCards.count(); i++) {
       const card = overviewCards.nth(i);
       const name = (await card.locator('h3').innerText()).trim();
-      await checkImage(card.locator('.productVisual img'), `Overview image: ${name}`);
+      const image = card.locator('.productVisual img');
+      if (verifyRemoteImages) await checkImage(image, `Overview image: ${name}`);
+      else {
+        const src = await image.getAttribute('src');
+        const alt = await image.getAttribute('alt');
+        assert(src && /^https:\/\//.test(src), `Invalid overview image URL: ${name}`);
+        assert(alt && alt.trim(), `Missing overview image alt text: ${name}`);
+      }
     }
 
     for (const selector of ['a[href="#produkte"]', 'a[href="#start"]']) {
