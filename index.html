@@ -209,7 +209,7 @@ footer{background:#101b17;color:#eaf0e9;padding:36px 0 24px}.footerTop{display:f
 <script>
 history.scrollRestoration="manual";if(!location.hash){window.addEventListener("pageshow",()=>window.scrollTo(0,0));}
 const search=document.getElementById('search'),cards=[...document.querySelectorAll('.product')],buttons=[...document.querySelectorAll('.filter')],empty=document.getElementById('empty'),status=document.getElementById('searchStatus');let active='all';
-const normalize=s=>s.toLocaleLowerCase('de-CH').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const normalize=s=>s.toLocaleLowerCase('de-CH').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 function apply(){const q=normalize(search.value);let count=0;cards.forEach(c=>{const hay=normalize((c.dataset.search||'')+' '+c.innerText);const ok=(active==='all'||c.dataset.cat===active)&&(!q||hay.includes(q));c.style.display=ok?'flex':'none';if(ok)count++});empty.style.display=count?'none':'block';status.textContent=q?`${count} von ${cards.length} Produkten gefunden`:`${cards.length} Produkte – Marke oder Modell eingeben`}
 buttons.forEach(b=>b.addEventListener('click',()=>{buttons.forEach(x=>x.classList.remove('active'));b.classList.add('active');active=b.dataset.filter;apply()}));search.addEventListener('input',apply);
 document.querySelectorAll('[data-jump]').forEach(a=>a.addEventListener('click',()=>{active=a.dataset.jump;buttons.forEach(b=>b.classList.toggle('active',b.dataset.filter===active));apply()}));
