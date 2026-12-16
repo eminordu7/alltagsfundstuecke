@@ -8,10 +8,11 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const verifyRemoteImages = new URL(baseURL).hostname === 'xn--alltagsfundstcke-vzb.ch';
+  const cacheBust = verifyRemoteImages ? `?quality-check=${Date.now()}` : '';
 
   async function checkImage(img, label) {
     if (!(await img.count())) { report(label, 'No image element'); return; }
@@ -36,7 +37,7 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
   }
 
   try {
-    const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', referer: productionURL });
+    const response = await page.goto(baseURL + cacheBust, { waitUntil: 'domcontentloaded', referer: productionURL });
     assert(response && response.status() < 400, `Homepage HTTP status: ${response?.status()}`);
     await page.locator('.product').first().waitFor();
 
@@ -70,8 +71,10 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
 
     // Verify every detail URL, then inspect its primary image in one reusable tab.
     for (const href of uniqueHrefs) {
-      const url = new URL(href, baseURL).href;
-      const detail = await page.request.get(url, { headers: { referer: productionURL } });
+      const detailURL = new URL(href, baseURL);
+      if (verifyRemoteImages) detailURL.searchParams.set('quality-check', String(Date.now()));
+      const url = detailURL.href;
+      const detail = await page.request.get(url, { headers: { referer: productionURL, 'Cache-Control': 'no-cache' } });
       if (!detail.ok()) { report(`Detail page ${href}`, `HTTP ${detail.status()}`); continue; }
       try {
         const detailResponse = await page.goto(url, { waitUntil: 'domcontentloaded', referer: productionURL });
