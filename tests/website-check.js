@@ -2,24 +2,59 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
 const baseURL = process.env.BASE_URL || 'http://127.0.0.1:4173';
+const productionURL = 'https://xn--alltagsfundstcke-vzb.ch/';
 const failures = [];
 const report = (label, error) => failures.push({ label, error: String(error?.message || error) });
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    // Some product CDNs reject localhost referrers. Exercise the PR build
+    // with the same referrer the images receive on the production domain.
+    extraHTTPHeaders: { referer: productionURL }
+  });
+  const page = await context.newPage();
   page.setDefaultTimeout(15000);
 
+  // Keep the production referrer on third-party image requests as well.
+  await page.route('**/*', route => {
+    const headers = { ...route.request().headers(), referer: productionURL };
+    return route.continue({ headers });
+  });
+
+  async function checkImage(img, label) {
+    if (!(await img.count())) { report(label, 'No image element'); return; }
+    try {
+      await img.evaluate(el => { el.loading = 'eager'; });
+      await img.scrollIntoViewIfNeeded();
+      await img.evaluate(el => new Promise(resolve => {
+        if (el.complete) return resolve();
+        const done = () => resolve();
+        el.addEventListener('load', done, { once: true });
+        el.addEventListener('error', done, { once: true });
+        setTimeout(done, 12000);
+      }));
+      const state = await img.evaluate(el => ({
+        loaded: el.complete && el.naturalWidth > 0,
+        alt: el.alt,
+        src: el.currentSrc || el.src
+      }));
+      if (!state.loaded) report(label, `Image unavailable (naturalWidth=0): ${state.src}`);
+      if (!state.alt.trim()) report(`Image alt: ${label}`, 'Missing alt text');
+    } catch (error) { report(label, error); }
+  }
+
   try {
-    const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+    const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', referer: productionURL });
     assert(response && response.status() < 400, `Homepage HTTP status: ${response?.status()}`);
     await page.locator('.product').first().waitFor();
 
     const cards = page.locator('.product');
     const count = await cards.count();
     assert.equal(count, 70, `Expected 70 product cards, found ${count}`);
+    assert.equal(await page.locator('footer .product').count(), 0, 'Product cards must never be nested inside the footer');
 
-    // Every category filter must return at least one visible product.
     const filters = page.locator('.filter');
     for (let i = 0; i < await filters.count(); i++) {
       const filter = filters.nth(i);
@@ -30,7 +65,6 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
     }
     await page.locator('.filter[data-filter="all"]').click();
 
-    // Search must narrow results and recover when cleared.
     const search = page.locator('#search');
     await search.fill('Dyson');
     assert(await page.locator('.product:visible').count() > 0, 'Search for Dyson returned no products');
@@ -39,61 +73,57 @@ const report = (label, error) => failures.push({ label, error: String(error?.mes
     await search.fill('');
     assert.equal(await page.locator('.product:visible').count(), 70, 'Clearing search should restore all products');
 
-    // Product links must resolve successfully and product images must really load.
     const hrefs = await cards.locator('.productFoot a').evaluateAll(nodes => nodes.map(a => a.getAttribute('href')).filter(Boolean));
     assert.equal(hrefs.length, 70, 'Every product needs exactly one detail link');
-    for (const href of hrefs) {
-      const detail = await page.request.get(new URL(href, baseURL).href);
-      if (!detail.ok()) report(`Detail page ${href}`, `HTTP ${detail.status()}`);
-      else {
-        const detailPage = await browser.newPage();
-        try {
-          await detailPage.goto(new URL(href, baseURL).href, { waitUntil: 'domcontentloaded' });
-          const detailImage = detailPage.locator('img').first();
-          if (await detailImage.count()) {
-            await detailImage.scrollIntoViewIfNeeded();
-            await detailImage.evaluate(img => img.decode().catch(() => {}));
-            const loaded = await detailImage.evaluate(img => img.complete && img.naturalWidth > 0);
-            if (!loaded) report(`Detail image ${href}`, 'Image failed to load or has zero naturalWidth');
-          } else report(`Detail image ${href}`, 'No image element found');
-        } catch (error) { report(`Detail page browser check ${href}`, error); }
-        finally { await detailPage.close(); }
-      }
-    }
+    const uniqueHrefs = [...new Set(hrefs)];
+    assert.equal(uniqueHrefs.length, 70, 'Product detail links must be unique');
 
-    for (let i = 0; i < count; i++) {
-      const card = cards.nth(i);
-      const name = (await card.locator('h3').innerText()).trim();
-      const img = card.locator('.productVisual img');
-      if (!(await img.count())) { report(`Overview image: ${name}`, 'No image element'); continue; }
+    // Verify every detail URL, then inspect its primary image in one reusable tab.
+    for (const href of uniqueHrefs) {
+      const url = new URL(href, baseURL).href;
+      const detail = await page.request.get(url, { headers: { referer: productionURL } });
+      if (!detail.ok()) { report(`Detail page ${href}`, `HTTP ${detail.status()}`); continue; }
       try {
-        await img.scrollIntoViewIfNeeded();
-        await img.evaluate(el => el.decode().catch(() => {}));
-        const state = await img.evaluate(el => ({ loaded: el.complete && el.naturalWidth > 0, alt: el.alt }));
-        if (!state.loaded) report(`Overview image: ${name}`, 'Image failed to load or has zero naturalWidth');
-        if (!state.alt.trim()) report(`Image alt: ${name}`, 'Missing alt text');
-      } catch (error) { report(`Overview image: ${name}`, error); }
+        const detailResponse = await page.goto(url, { waitUntil: 'domcontentloaded', referer: productionURL });
+        if (!detailResponse || detailResponse.status() >= 400) {
+          report(`Detail page browser load ${href}`, `HTTP ${detailResponse?.status()}`);
+          continue;
+        }
+        await checkImage(page.locator('main img, .productHeroImage img, .hero img').first(), `Detail image ${href}`);
+      } catch (error) { report(`Detail page browser check ${href}`, error); }
     }
 
-    // Navigation and visible controls must be actionable.
+    await page.goto(baseURL, { waitUntil: 'domcontentloaded', referer: productionURL });
+    const overviewCards = page.locator('.product');
+    for (let i = 0; i < await overviewCards.count(); i++) {
+      const card = overviewCards.nth(i);
+      const name = (await card.locator('h3').innerText()).trim();
+      await checkImage(card.locator('.productVisual img'), `Overview image: ${name}`);
+    }
+
     for (const selector of ['a[href="#produkte"]', 'a[href="#start"]']) {
       const link = page.locator(selector).first();
       assert(await link.count(), `Missing navigation link ${selector}`);
-      assert(await link.isEnabled(), `Navigation link disabled: ${selector}`);
+      await link.click();
+      assert(await link.isVisible(), `Navigation link not visible: ${selector}`);
     }
     const submit = page.locator('.requestForm button[type="submit"]');
     assert.equal(await submit.count(), 1, 'Product request submit button missing');
     assert(await submit.isEnabled(), 'Product request submit button is disabled');
-    const textarea = page.locator('.requestForm textarea[required]');
+    const form = page.locator('.requestForm');
+    assert.equal(await form.getAttribute('method'), 'POST', 'Product request form must submit using POST');
+    assert((await form.getAttribute('action')).startsWith('https://formsubmit.co/'), 'Product request form action is missing');
+    const textarea = form.locator('textarea[required]');
     assert.equal(await textarea.count(), 1, 'Required request textarea missing');
     assert.equal(await textarea.evaluate(el => el.checkValidity()), false, 'Empty required form should be invalid');
 
-    console.log(JSON.stringify({ status: failures.length ? 'FAILED' : 'PASSED', products: count, detailPagesChecked: hrefs.length, failures }, null, 2));
+    console.log(JSON.stringify({ status: failures.length ? 'FAILED' : 'PASSED', products: count, detailPagesChecked: uniqueHrefs.length, overviewImagesChecked: count, failures }, null, 2));
     if (failures.length) process.exitCode = 1;
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
   } finally {
+    await context.close();
     await browser.close();
   }
 })();
