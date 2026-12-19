@@ -7,7 +7,7 @@ img,video,iframe,svg{max-width:100%}
 .wrap,.productContent,.panel,.heroGrid,.heroCopy,.heroMedia,.sectionHead,.productTools,.productToolbar{min-width:0;max-width:100%}
 p,h1,h2,h3,a,button,small{overflow-wrap:anywhere}
 @media(max-width:700px){
- .wrap{width:min(100% - 32px,100%);margin-inline:auto}
+ .wrap{width:calc(100% - 32px);margin-inline:auto}
  header{max-width:100%;overflow:hidden}
  .nav{width:100%;min-width:0;gap:12px}
  .brand{min-width:0;white-space:nowrap;font-size:clamp(16px,4.8vw,20px)}
