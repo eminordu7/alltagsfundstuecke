@@ -61,8 +61,8 @@ document.addEventListener("click",event=>{
  let url;
  try{url=new URL(link.href,location.href)}catch{return}
  if(!/^https?:$/.test(url.protocol)||url.origin===location.origin)return;
- link.target="_blank";
- link.rel="noopener noreferrer";
+ event.preventDefault();
+ window.open(url.href,"_blank","noopener,noreferrer");
 },true);
 document.addEventListener("click",event=>{const link=event.target.closest("a[href]");if(!link||localStorage.getItem(key)!=="accepted"||typeof window.gtag!=="function")return;let target;try{target=new URL(link.href,location.href)}catch{return}if(!/^https?:$/.test(target.protocol)||target.hostname===location.hostname)return;const heading=document.querySelector("main h1")||document.querySelector("h1");const merchant=target.hostname.replace(/^www\./,"");window.gtag("event","merchant_click",{product_name:heading?heading.textContent.trim():document.title,merchant_domain:merchant,link_text:(link.innerText||link.getAttribute("aria-label")||"").trim().slice(0,100),link_url:target.origin+target.pathname,page_path:location.pathname});});
 const saved=localStorage.getItem(key);if(saved==="accepted"){load();return}if(saved==="rejected")return;
