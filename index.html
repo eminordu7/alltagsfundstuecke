@@ -317,25 +317,45 @@ h1, h2, h3, p {
   }
 }
 
-/* Definitive mobile gutter fix: .nav and .heroGrid must respect .wrap */
-@media (max-width: 640px) {
-  .wrap.nav,
-  .wrap.heroGrid {
-    width: calc(100% - 32px) !important;
-    max-width: calc(100% - 32px) !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-  }
-  .heroGrid {
+
+/* Hero-only mobile width correction: bypass conflicting .wrap/.heroGrid widths */
+@media screen and (max-width: 640px) {
+  section.hero > .wrap.heroGrid {
     display: flex !important;
     flex-direction: column !important;
-    align-items: stretch;
+    align-items: stretch !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin-left: 16px !important;
+    margin-right: 16px !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
   }
-  .heroCopy,
-  .heroText {
+  section.hero > .wrap.heroGrid > .heroCopy,
+  section.hero > .wrap.heroGrid > .heroMedia {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  section.hero .heroText {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+  section.hero .heroMedia img {
+    display: block;
     width: 100%;
     max-width: 100%;
-    min-width: 0;
+    height: auto;
   }
 }
 </style>
